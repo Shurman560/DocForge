@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DocForge — Documentation Manager Specification &amp; Test Suite</title>
+<style>
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; font-family: var(--font-body);
+    background: var(--bg); color: var(--text); display: flex; min-height: 100vh; line-height: 1.65;
+  }
+  aside {
+    width: 320px; flex: 0 0 320px; background: var(--panel); border-right: 1px solid var(--border);
+    padding: 22px 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .brand { font-weight: 700; font-size: 1.05rem; color: var(--heading); margin-bottom: 6px; }
+  .meta-sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; }
+  .badge {
+    display: inline-block; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border);
+    margin-bottom: 12px;
+  }
+  #search {
+    width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 0.9rem; margin-bottom: 8px; outline: none;
+  }
+  #search:focus { border-color: var(--accent); }
+  .toc-actions {
+    display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .toc-btn {
+    flex: 1; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 0.75rem; cursor: pointer;
+  }
+  .toc-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .nav-group { margin-bottom: 2px; }
+  .nav-row { display: flex; align-items: center; gap: 2px; }
+  .toc-toggle {
+    width: 20px; height: 24px; border: none; background: transparent; color: var(--muted);
+    cursor: pointer; font-size: 0.75rem; padding: 0; flex-shrink: 0;
+  }
+  .toc-toggle:hover { color: var(--accent); }
+  .toc-spacer { width: 20px; flex-shrink: 0; }
+  .nav-group.collapsed > .nav-children { display: none; }
+  .nav-group.collapsed > .nav-row .toc-toggle { transform: rotate(-90deg); }
+  .nav-link {
+    flex: 1; display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 7px;
+    color: var(--muted); text-decoration: none; font-size: 0.88rem; border-left: 2px solid transparent;
+  }
+  .nav-sec { font-weight: 600; color: var(--sub-heading); font-size: 0.92rem; }
+  .nav-sub { font-size: 0.83rem; }
+  .nav-link:hover { background: var(--surface); color: var(--heading); }
+  .nav-link.active {
+    background: var(--accent-soft); color: var(--heading); border-left-color: var(--accent);
+  }
+  .nav-num { color: var(--accent); font-size: 0.76rem; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  main { flex: 1; max-width: 980px; padding: 40px 52px 96px; }
+  .doc-hero { border-bottom: 1px solid var(--border); padding-bottom: 22px; margin-bottom: 32px; }
+  .doc-hero h1 { margin: 0 0 8px; font-size: 2.05rem; color: var(--heading); }
+  .doc-hero p { margin: 0; color: var(--muted); }
+  .doc-section {
+    padding: 24px 28px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--card-bg); margin-bottom: 26px; scroll-margin-top: 24px;
+  }
+  .sec-header { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .sec-num {
+    font-size: 0.8rem; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft); padding: 3px 8px; border-radius: 6px;
+  }
+  .doc-section h2 { margin: 0; font-size: 1.38rem; color: var(--heading); }
+  .node-mod { font-size: 0.76rem; color: var(--muted); margin-bottom: 10px; }
+  .sec-summary, .sub-summary { color: var(--muted); margin: 0 0 14px; font-size: 0.95rem; }
+  .sub-block {
+    margin-top: 16px; padding: 14px 18px; border-left: 3px solid var(--accent);
+    background: var(--sub-bg); border-radius: 0 8px 8px 0; scroll-margin-top: 24px;
+  }
+  .sub-block h3, .sub-block h4, .sub-block h5 { margin: 0 0 4px; color: var(--sub-heading); }
+  .sub-block h3 { font-size: 1.12rem; }
+  .sub-block h4 { font-size: 1.02rem; }
+  .sub-block h5 { font-size: 0.96rem; }
+  .sub-num { color: var(--accent); font-size: 0.85rem; margin-right: 6px; }
+  a.doc-link { color: var(--accent); text-decoration: none; border-bottom: 1px dashed var(--accent-border); }
+  a.doc-link:hover { border-bottom-style: solid; }
+  .callout {
+    margin: 14px 0; padding: 12px 16px; border-radius: 8px;
+    border-left: 4px solid var(--callout-color, var(--accent));
+    background: var(--callout-bg); border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  }
+  .callout-title {
+    font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--callout-color, var(--accent)); margin-bottom: 4px;
+  }
+  .callout-body { color: var(--text); }
+  .table-wrap { overflow-x: auto; margin: 14px 0; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  th { background: var(--table-head); color: var(--heading); font-weight: 600; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:nth-child(even) { background: var(--table-alt); }
+  .doc-img { margin: 16px 0; }
+  .doc-img img {
+    max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border);
+    cursor: zoom-in; display: block;
+  }
+  .doc-img figcaption { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+  .missing-img { color: #f87171; font-family: var(--font-code); font-size: 0.85rem; }
+  .code-block {
+    margin: 14px 0; border: 1px solid var(--border); border-radius: 9px; overflow: hidden;
+    background: var(--code-bg);
+  }
+  .code-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 12px; background: var(--code-bar); border-bottom: 1px solid var(--border);
+    font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .copy-btn {
+    background: transparent; color: var(--accent); border: 1px solid var(--accent-border);
+    border-radius: 5px; padding: 2px 8px; font-size: 0.74rem; cursor: pointer;
+  }
+  .copy-btn:hover { background: var(--accent-soft); }
+  pre { margin: 0; padding: 14px 16px; overflow-x: auto; font-size: 0.88rem; }
+  code { font-family: var(--font-code); }
+  .tok-kw { color: #7dd3fc; font-weight: 600; }
+  .tok-str { color: #86efac; }
+  .tok-com { color: #64748b; font-style: italic; }
+  .tok-num { color: #fcd34d; }
+  blockquote {
+    margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--muted);
+    background: var(--table-alt); color: var(--text); border-radius: 0 6px 6px 0;
+  }
+  hr { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+  ul, ol { padding-left: 22px; }
+  .hidden { display: none !important; }
+  #lightbox {
+    position: fixed; inset: 0; background: rgba(2,6,23,0.88); display: none;
+    align-items: center; justify-content: center; flex-direction: column; z-index: 999; padding: 24px;
+  }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 95vw; max-height: 85vh; border-radius: 8px; }
+  #lightbox-caption { color: #cbd5e1; margin-top: 10px; font-size: 0.9rem; }
+  @media (max-width: 860px) {
+    body { flex-direction: column; }
+    aside { position: static; width: 100%; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    main { padding: 26px 18px 64px; }
+  }
+  @media print {
+    aside, .copy-btn, #lightbox { display: none; }
+    body { background: #fff !important; color: #111 !important; }
+    .doc-section, .sub-block, .code-block, .table-wrap, .callout {
+      border-color: #cbd5e1 !important; background: #fff !important; box-shadow: none !important; break-inside: avoid;
+    }
+  }
+  /* --- Active Theme Overrides (Dark base) --- */
+  
+  :root {
+    --bg: #0f172a; --panel: #111827; --surface: #1e293b;
+    --card-bg: rgba(30,41,59,0.42); --sub-bg: rgba(15,23,42,0.55);
+    --callout-bg: rgba(15,23,42,0.65); --table-head: #162033;
+    --table-alt: rgba(15,23,42,0.35); --code-bar: #162033;
+    --text: #e2e8f0; --heading: #f8fafc; --sub-heading: #f1f5f9;
+    --muted: #94a3b8; --accent: #38bdf8; --accent-soft: rgba(56,189,248,0.14);
+    --accent-border: rgba(56,189,248,0.38); --border: #334155; --code-bg: #090e1a;
+    --font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --radius: 12px;
+  }
+
+</style>
+</head>
+<body>
+  <aside>
+    <div class="brand">DocForge — Documentation Manager Specification &amp; Test Suite</div>
+    <span class="badge">v1.1.0</span>
+    <div class="meta-sub">Updated 2026-12-19 10:29</div>
+    <input id="search" type="search" placeholder="Filter outline..." aria-label="Filter sections" />
+    <div class="toc-actions">
+      <button type="button" class="toc-btn" onclick="setAllGroupsCollapsed(false)">Expand All</button>
+      <button type="button" class="toc-btn" onclick="setAllGroupsCollapsed(true)">Collapse All</button>
+      <button type="button" class="toc-btn" onclick="window.print()">Print / PDF</button>
+    </div>
+    <nav><div class="nav-group" data-group="system-overview-architecture"><div class="nav-row"><button type="button" class="toc-toggle" aria-label="Toggle children" onclick="toggleGroup(this)">▾</button><a class="nav-link nav-sec spy-link" data-target="system-overview-architecture" href="#system-overview-architecture"><span class="nav-num">01</span><span>System Overview &amp; Architecture</span></a></div><div class="nav-children"><div class="nav-group" data-group="files-state-locations"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sub spy-link" data-target="files-state-locations" href="#files-state-locations" style="padding-left:28px"><span class="nav-num">1.1</span><span>Files &amp; State Locations</span></a></div></div><div class="nav-group" data-group="keyboard-shortcuts"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sub spy-link" data-target="keyboard-shortcuts" href="#keyboard-shortcuts" style="padding-left:28px"><span class="nav-num">1.2</span><span>Keyboard Shortcuts</span></a></div></div></div></div><div class="nav-group" data-group="recursive-hierarchy-navigation"><div class="nav-row"><button type="button" class="toc-toggle" aria-label="Toggle children" onclick="toggleGroup(this)">▾</button><a class="nav-link nav-sec spy-link" data-target="recursive-hierarchy-navigation" href="#recursive-hierarchy-navigation"><span class="nav-num">02</span><span>Recursive Hierarchy &amp; Navigation</span></a></div><div class="nav-children"><div class="nav-group" data-group="reordering-reparenting-promotion"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sub spy-link" data-target="reordering-reparenting-promotion" href="#reordering-reparenting-promotion" style="padding-left:28px"><span class="nav-num">2.1</span><span>Reordering, Reparenting &amp; Promotion</span></a></div></div></div></div><div class="nav-group" data-group="markdown-callouts-links-images"><div class="nav-row"><button type="button" class="toc-toggle" aria-label="Toggle children" onclick="toggleGroup(this)">▾</button><a class="nav-link nav-sec spy-link" data-target="markdown-callouts-links-images" href="#markdown-callouts-links-images"><span class="nav-num">03</span><span>Markdown, Callouts, Links &amp; Images</span></a></div><div class="nav-children"><div class="nav-group" data-group="supported-callout-types"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sub spy-link" data-target="supported-callout-types" href="#supported-callout-types" style="padding-left:28px"><span class="nav-num">3.1</span><span>Supported Callout Types</span></a></div></div></div></div><div class="nav-group" data-group="exported-html-themes"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sec spy-link" data-target="exported-html-themes" href="#exported-html-themes"><span class="nav-num">04</span><span>Exported HTML Themes</span></a></div></div><div class="nav-group" data-group="engineering-test-cases-qa-checklist"><div class="nav-row"><button type="button" class="toc-toggle" aria-label="Toggle children" onclick="toggleGroup(this)">▾</button><a class="nav-link nav-sec spy-link" data-target="engineering-test-cases-qa-checklist" href="#engineering-test-cases-qa-checklist"><span class="nav-num">05</span><span>Engineering Test Cases (QA Checklist)</span></a></div><div class="nav-children"><div class="nav-group" data-group="tc-01-nested-hierarchy-clone-reorder"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sub spy-link" data-target="tc-01-nested-hierarchy-clone-reorder" href="#tc-01-nested-hierarchy-clone-reorder" style="padding-left:28px"><span class="nav-num">5.1</span><span>TC-01: Nested Hierarchy, Clone &amp; Reorder</span></a></div></div><div class="nav-group" data-group="tc-02-multiple-code-blocks-tables-links"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sub spy-link" data-target="tc-02-multiple-code-blocks-tables-links" href="#tc-02-multiple-code-blocks-tables-links" style="padding-left:28px"><span class="nav-num">5.2</span><span>TC-02: Multiple Code Blocks, Tables &amp; Links</span></a></div></div><div class="nav-group" data-group="tc-03-ctrl-v-image-paste-orphan-prune-reference-cleanup"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sub spy-link" data-target="tc-03-ctrl-v-image-paste-orphan-prune-reference-cleanup" href="#tc-03-ctrl-v-image-paste-orphan-prune-reference-cleanup" style="padding-left:28px"><span class="nav-num">5.3</span><span>TC-03: Ctrl+V Image Paste, Orphan Prune &amp; Reference Cleanup</span></a></div></div><div class="nav-group" data-group="tc-04-auto-open-recent-restore-bak-legacy-json"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sub spy-link" data-target="tc-04-auto-open-recent-restore-bak-legacy-json" href="#tc-04-auto-open-recent-restore-bak-legacy-json" style="padding-left:28px"><span class="nav-num">5.4</span><span>TC-04: Auto-Open Recent, Restore .bak &amp; Legacy JSON</span></a></div></div><div class="nav-group" data-group="tc-05-theme-switching-collapse-expand-print-pdf"><div class="nav-row"><span class="toc-spacer"></span><a class="nav-link nav-sub spy-link" data-target="tc-05-theme-switching-collapse-expand-print-pdf" href="#tc-05-theme-switching-collapse-expand-print-pdf" style="padding-left:28px"><span class="nav-num">5.5</span><span>TC-05: Theme Switching, Collapse/Expand &amp; Print/PDF</span></a></div></div></div></div></nav>
+  </aside>
+  <main>
+    <header class="doc-hero">
+      <h1>DocForge — Documentation Manager Specification &amp; Test Suite</h1>
+      <p>Single-file Python/Tkinter GUI, JSON schema, standalone HTML themes, and QA test cases</p>
+    </header>
+    <section id="system-overview-architecture" class="doc-section spy-target" data-search="system overview &amp; architecture design goals, runtime dependencies, and single-file persistence model. docforge is a single-file python desktop application built on the standard library (`tkinter`, `ttk`, `json`, `html`, `re`, `pathlib`, `datetime`, `uuid`, `base64`, `tempfile`, `webbrowser`) with optional `pillow` clipboard support.
+
+&gt; [!note]
+&gt; all project state lives in one portable `.json` file, and exports compile into a self-contained `.html` file with zero external cdn dependencies.
+
+| layer | responsibility | persistence |
+| :--- | :--- | :--- |
+| gui editor | recursive tree, metadata, markdown toolbar, undo/redo, quick jump | in-memory + `.bak` every 60s |
+| schema normalizer | backwards-compatible loading from phase 1–10 json files | `normalize_doc()` |
+| html compiler | nested toc, scrollspy, syntax tinting, lightbox, print css | standalone `.html` | files &amp; state locations where projects, backups, previews, and recent-file state are stored. - **project file**: user-selected `*.json` (atomic write via `*.tmp` + `replace`).
+- **autosave snapshot**: `&lt;project&gt;.json.bak` next to the json, or `%temp%\docforge_autosave.json.bak` when unsaved.
+- **recent files state**: `~/.docforge_state.json` (tracks `last_json` and up to 10 `recent_jsons`).
+- **browser preview**: `%temp%\docforge_preview.html`. keyboard shortcuts fast authoring shortcuts bound in `docmanagerapp`. | shortcut | action |
+| :--- | :--- |
+| `ctrl+s` | save json |
+| `ctrl+e` | export standalone html |
+| `ctrl+p` | preview in default browser |
+| `ctrl+f` | global find &amp; replace |
+| `ctrl+k` | quick jump outline palette |
+| `ctrl+v` | paste clipboard image (if present) or text |
+| `ctrl+y` | redo editor change |"><div class="sec-header"><span class="sec-num">01</span><h2>System Overview &amp; Architecture</h2></div><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sec-summary">Design goals, runtime dependencies, and single-file persistence model.</p><div class="sec-body"><p>DocForge is a single-file Python desktop application built on the standard library (<code>tkinter</code>, <code>ttk</code>, <code>json</code>, <code>html</code>, <code>re</code>, <code>pathlib</code>, <code>datetime</code>, <code>uuid</code>, <code>base64</code>, <code>tempfile</code>, <code>webbrowser</code>) with optional <code>Pillow</code> clipboard support.</p>
+<div class="callout callout-note" style="--callout-color:#38bdf8"><div class="callout-title">Note</div><div class="callout-body">All project state lives in one portable <code>.json</code> file, and exports compile into a self-contained <code>.html</code> file with zero external CDN dependencies.</div></div>
+<div class="table-wrap"><table><thead><tr><th style="text-align:left">Layer</th><th style="text-align:left">Responsibility</th><th style="text-align:left">Persistence</th></tr></thead><tbody><tr><td style="text-align:left">GUI Editor</td><td style="text-align:left">Recursive tree, metadata, Markdown toolbar, Undo/Redo, Quick Jump</td><td style="text-align:left">In-memory + <code>.bak</code> every 60s</td></tr><tr><td style="text-align:left">Schema Normalizer</td><td style="text-align:left">Backwards-compatible loading from Phase 1–10 JSON files</td><td style="text-align:left"><code>normalize_doc()</code></td></tr><tr><td style="text-align:left">HTML Compiler</td><td style="text-align:left">Nested TOC, scrollspy, syntax tinting, lightbox, print CSS</td><td style="text-align:left">Standalone <code>.html</code></td></tr></tbody></table></div></div><article id="files-state-locations" class="sub-block spy-target" data-search="files &amp; state locations where projects, backups, previews, and recent-file state are stored. - **project file**: user-selected `*.json` (atomic write via `*.tmp` + `replace`).
+- **autosave snapshot**: `&lt;project&gt;.json.bak` next to the json, or `%temp%\docforge_autosave.json.bak` when unsaved.
+- **recent files state**: `~/.docforge_state.json` (tracks `last_json` and up to 10 `recent_jsons`).
+- **browser preview**: `%temp%\docforge_preview.html`."><h3><span class="sub-num">1.1</span> Files &amp; State Locations</h3><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sub-summary">Where projects, backups, previews, and recent-file state are stored.</p><div class="sec-body"><ul>
+<li><strong>Project file</strong>: User-selected <code>*.json</code> (atomic write via <code>*.tmp</code> + <code>replace</code>).</li>
+<li><strong>Autosave snapshot</strong>: <code>&lt;project&gt;.json.bak</code> next to the JSON, or <code>%TEMP%\docforge_autosave.json.bak</code> when unsaved.</li>
+<li><strong>Recent files state</strong>: <code>~/.docforge_state.json</code> (tracks <code>last_json</code> and up to 10 <code>recent_jsons</code>).</li>
+<li><strong>Browser preview</strong>: <code>%TEMP%\docforge_preview.html</code>.</li>
+</ul></div></article><article id="keyboard-shortcuts" class="sub-block spy-target" data-search="keyboard shortcuts fast authoring shortcuts bound in `docmanagerapp`. | shortcut | action |
+| :--- | :--- |
+| `ctrl+s` | save json |
+| `ctrl+e` | export standalone html |
+| `ctrl+p` | preview in default browser |
+| `ctrl+f` | global find &amp; replace |
+| `ctrl+k` | quick jump outline palette |
+| `ctrl+v` | paste clipboard image (if present) or text |
+| `ctrl+y` | redo editor change |"><h3><span class="sub-num">1.2</span> Keyboard Shortcuts</h3><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sub-summary">Fast authoring shortcuts bound in `DocManagerApp`.</p><div class="sec-body"><div class="table-wrap"><table><thead><tr><th style="text-align:left">Shortcut</th><th style="text-align:left">Action</th></tr></thead><tbody><tr><td style="text-align:left"><code>Ctrl+S</code></td><td style="text-align:left">Save JSON</td></tr><tr><td style="text-align:left"><code>Ctrl+E</code></td><td style="text-align:left">Export standalone HTML</td></tr><tr><td style="text-align:left"><code>Ctrl+P</code></td><td style="text-align:left">Preview in default browser</td></tr><tr><td style="text-align:left"><code>Ctrl+F</code></td><td style="text-align:left">Global Find &amp; Replace</td></tr><tr><td style="text-align:left"><code>Ctrl+K</code></td><td style="text-align:left">Quick Jump outline palette</td></tr><tr><td style="text-align:left"><code>Ctrl+V</code></td><td style="text-align:left">Paste clipboard image (if present) or text</td></tr><tr><td style="text-align:left"><code>Ctrl+Y</code></td><td style="text-align:left">Redo editor change</td></tr></tbody></table></div></div></article></section><section id="recursive-hierarchy-navigation" class="doc-section spy-target" data-search="recursive hierarchy &amp; navigation arbitrary nesting of sections and subsections with safe tree state handling. every node uses the recursive shape `{id, title, summary, body, updated_at, children}` so engineers can nest subsections inside subsections to any depth.
+
+&gt; [!tip]
+&gt; use **clone** to duplicate a module spec and all its child subsections with fresh uuids before editing bus ids or registers.
+
+```python
+# example selection path in docmanagerapp
+path = (0, 1, 0)  # section 01 -&gt; child 1 -&gt; grandchild 1
+``` reordering, reparenting &amp; promotion moving nodes within a level or across the document tree. - `↑` / `↓`: swap sibling order at the current depth.
+- `move to…`: reparent a node under any non-descendant target.
+- `promote`: convert a nested subsection into a top-level section.
+- `expand all` / `collapse all`: toggle all branches in both the tkinter tree and exported html sidebar."><div class="sec-header"><span class="sec-num">02</span><h2>Recursive Hierarchy &amp; Navigation</h2></div><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sec-summary">Arbitrary nesting of sections and subsections with safe tree state handling.</p><div class="sec-body"><p>Every node uses the recursive shape <code>{id, title, summary, body, updated_at, children}</code> so engineers can nest subsections inside subsections to any depth.</p>
+<div class="callout callout-tip" style="--callout-color:#22c55e"><div class="callout-title">Tip</div><div class="callout-body">Use <strong>Clone</strong> to duplicate a module spec and all its child subsections with fresh UUIDs before editing bus IDs or registers.</div></div>
+<div class="code-block"><div class="code-bar"><span>python</span><button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code data-lang="python"># Example selection path in DocManagerApp
+path = (0, 1, 0)  # Section 01 -&gt; Child 1 -&gt; Grandchild 1</code></pre></div></div><article id="reordering-reparenting-promotion" class="sub-block spy-target" data-search="reordering, reparenting &amp; promotion moving nodes within a level or across the document tree. - `↑` / `↓`: swap sibling order at the current depth.
+- `move to…`: reparent a node under any non-descendant target.
+- `promote`: convert a nested subsection into a top-level section.
+- `expand all` / `collapse all`: toggle all branches in both the tkinter tree and exported html sidebar."><h3><span class="sub-num">2.1</span> Reordering, Reparenting &amp; Promotion</h3><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sub-summary">Moving nodes within a level or across the document tree.</p><div class="sec-body"><ul>
+<li><code>↑</code> / <code>↓</code>: Swap sibling order at the current depth.</li>
+<li><code>Move To…</code>: Reparent a node under any non-descendant target.</li>
+<li><code>Promote</code>: Convert a nested subsection into a top-level section.</li>
+<li><code>Expand All</code> / <code>Collapse All</code>: Toggle all branches in both the Tkinter tree and exported HTML sidebar.</li>
+</ul></div></article></section><section id="markdown-callouts-links-images" class="doc-section spy-target" data-search="markdown, callouts, links &amp; images supported syntax in the editor and how media cleanup behaves. when **markdown (.md)** is enabled, `render_markdown_html()` parses headings (`#`–`###`), inline code, bold/italic, ordered/unordered lists, tables with alignment (`:---`, `:---:`, `---:`), fenced code blocks with `copy` buttons, cross-section links (`[label](#slug)`), and grouped callouts (`callout ▾`).
+
+&gt; [!warning]
+&gt; deleting a used image in **images…** strips all `![...](img:&lt;id&gt;)` tokens across every node so exported html never shows `[missing image: ...]`.
+
+```c
+/* sample multi-block code tinting check */
+int docforge_verify_crc(const uint8_t *buf, size_t len) {
+    return (buf &amp;&amp; len &gt; 0) ? 0 : -1;
+}
+``` supported callout types grouped under general, changelog, and status in the callout dropdown. - **general**: `note`, `tip`, `warning`
+- **changelog**: `feature`, `change`, `fix`, `bug`, `removed`
+- **status**: `draft`, `in_review`, `final`, `deprecated`"><div class="sec-header"><span class="sec-num">03</span><h2>Markdown, Callouts, Links &amp; Images</h2></div><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sec-summary">Supported syntax in the editor and how media cleanup behaves.</p><div class="sec-body"><p>When <strong>Markdown (.md)</strong> is enabled, <code>render_markdown_html()</code> parses headings (<code>#</code>–<code>###</code>), inline code, bold/italic, ordered/unordered lists, tables with alignment (<code>:---</code>, <code>:---:</code>, <code>---:</code>), fenced code blocks with <code>Copy</code> buttons, cross-section links (<code> SLOT0 </code>), and grouped callouts (<code>Callout ▾</code>).</p>
+<div class="callout callout-warning" style="--callout-color:#f59e0b"><div class="callout-title">Warning</div><div class="callout-body">Deleting a used image in <strong>Images…</strong> strips all <code>! SLOT0 </code> tokens across every node so exported HTML never shows <code>[Missing image: ...]</code>.</div></div>
+<div class="code-block"><div class="code-bar"><span>c</span><button type="button" class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code data-lang="c">/* Sample multi-block code tinting check */
+int docforge_verify_crc(const uint8_t *buf, size_t len) {
+    return (buf &amp;&amp; len &gt; 0) ? 0 : -1;
+}</code></pre></div></div><article id="supported-callout-types" class="sub-block spy-target" data-search="supported callout types grouped under general, changelog, and status in the callout dropdown. - **general**: `note`, `tip`, `warning`
+- **changelog**: `feature`, `change`, `fix`, `bug`, `removed`
+- **status**: `draft`, `in_review`, `final`, `deprecated`"><h3><span class="sub-num">3.1</span> Supported Callout Types</h3><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sub-summary">Grouped under General, Changelog, and Status in the Callout dropdown.</p><div class="sec-body"><ul>
+<li><strong>General</strong>: <code>NOTE</code>, <code>TIP</code>, <code>WARNING</code></li>
+<li><strong>Changelog</strong>: <code>FEATURE</code>, <code>CHANGE</code>, <code>FIX</code>, <code>BUG</code>, <code>REMOVED</code></li>
+<li><strong>Status</strong>: <code>DRAFT</code>, <code>IN_REVIEW</code>, <code>FINAL</code>, <code>DEPRECATED</code></li>
+</ul></div></article></section><section id="exported-html-themes" class="doc-section spy-target" data-search="exported html themes five sidebar-anchored themes persisted in `meta.theme`. | theme name | visual profile | sidebar behavior |
+| :--- | :--- | :--- |
+| `dark base` | slate dark baseline | sticky left toc |
+| `ai modern` | obsidian + cyan/violet glow &amp; top card rule | sticky left toc |
+| `corporate simple` | high-contrast dark sidebar + crisp light cards | sticky left toc (explicit button contrast) |
+| `aurora glass` | frosted light canvas + multi-accent card borders | sticky left toc |
+| `blueprint grid` | graph-paper light canvas, squarish radius, full-width title bands | sticky left toc |"><div class="sec-header"><span class="sec-num">04</span><h2>Exported HTML Themes</h2></div><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sec-summary">Five sidebar-anchored themes persisted in `meta.theme`.</p><div class="sec-body"><div class="table-wrap"><table><thead><tr><th style="text-align:left">Theme Name</th><th style="text-align:left">Visual Profile</th><th style="text-align:left">Sidebar Behavior</th></tr></thead><tbody><tr><td style="text-align:left"><code>Dark base</code></td><td style="text-align:left">Slate dark baseline</td><td style="text-align:left">Sticky left TOC</td></tr><tr><td style="text-align:left"><code>Ai Modern</code></td><td style="text-align:left">Obsidian + cyan/violet glow &amp; top card rule</td><td style="text-align:left">Sticky left TOC</td></tr><tr><td style="text-align:left"><code>Corporate simple</code></td><td style="text-align:left">High-contrast dark sidebar + crisp light cards</td><td style="text-align:left">Sticky left TOC (explicit button contrast)</td></tr><tr><td style="text-align:left"><code>Aurora Glass</code></td><td style="text-align:left">Frosted light canvas + multi-accent card borders</td><td style="text-align:left">Sticky left TOC</td></tr><tr><td style="text-align:left"><code>Blueprint Grid</code></td><td style="text-align:left">Graph-paper light canvas, squarish radius, full-width title bands</td><td style="text-align:left">Sticky left TOC</td></tr></tbody></table></div></div></section><section id="engineering-test-cases-qa-checklist" class="doc-section spy-target" data-search="engineering test cases (qa checklist) verification scenarios for handoff, regression testing, and release sign-off. execute these cases against the current `doc_manager.py` build before sharing a release artifact.
+
+&gt; [!final]
+&gt; cross-link any architecture gap discovered during qa back to [system overview &amp; architecture](#system-overview-architecture). tc-01: nested hierarchy, clone &amp; reorder verify 3-level nesting, subtree cloning, and uuid isolation. 1. create section -&gt; subsection -&gt; sub-subsection.
+2. click **clone** on the subsection.
+3. confirm cloned subtree appears with all children, distinct `id` uuids in json, and no selection loop in tkinter. tc-02: multiple code blocks, tables &amp; links verify rendering fidelity and client-side interactivity in html. 1. add 2+ fenced code blocks (`c`, `python`) and a pipe table in one section.
+2. insert a cross-section link via **link…**.
+3. click **preview** and verify both snippets render, **copy** copies code, syntax tinting applies, and clicking the link scrolls to the target. tc-03: ctrl+v image paste, orphan prune &amp; reference cleanup verify base64 embedding and safe removal of used images. 1. copy a screenshot to clipboard and press `ctrl+v` in the editor.
+2. open **images…** and confirm the id is marked `used`.
+3. delete the image from **images…** and confirm its `![...](img:...)` token is removed from the editor text and no `[missing image]` appears on export. tc-04: auto-open recent, restore .bak &amp; legacy json verify startup persistence, backup recovery, and schema migration. 1. save json, close app, reopen -&gt; confirm the last json auto-loads and appears in **recent ▾**.
+2. load a phase 1/2 json file -&gt; confirm `normalize_doc()` adapts it without crashing.
+3. make unsaved edits, wait for `.bak` (or trigger recovery), and verify **restore .bak** restores the snapshot. tc-05: theme switching, collapse/expand &amp; print/pdf verify all 5 themes, toc toggles, scrollspy, and print output. 1. export/preview each theme (`dark base`, `ai modern`, `corporate simple`, `aurora glass`, `blueprint grid`).
+2. confirm sidebar buttons (`expand all`, `collapse all`, `print / pdf`) are legible without hover in every theme.
+3. scroll the page to verify active toc highlight and test `window.print()` hides the sidebar."><div class="sec-header"><span class="sec-num">05</span><h2>Engineering Test Cases (QA Checklist)</h2></div><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sec-summary">Verification scenarios for handoff, regression testing, and release sign-off.</p><div class="sec-body"><p>Execute these cases against the current <code>doc_manager.py</code> build before sharing a release artifact.</p>
+<div class="callout callout-final" style="--callout-color:#14b8a6"><div class="callout-title">Final</div><div class="callout-body">Cross-link any architecture gap discovered during QA back to <a class="doc-link" href="#system-overview-architecture">System Overview &amp; Architecture</a>.</div></div></div><article id="tc-01-nested-hierarchy-clone-reorder" class="sub-block spy-target" data-search="tc-01: nested hierarchy, clone &amp; reorder verify 3-level nesting, subtree cloning, and uuid isolation. 1. create section -&gt; subsection -&gt; sub-subsection.
+2. click **clone** on the subsection.
+3. confirm cloned subtree appears with all children, distinct `id` uuids in json, and no selection loop in tkinter."><h3><span class="sub-num">5.1</span> TC-01: Nested Hierarchy, Clone &amp; Reorder</h3><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sub-summary">Verify 3-level nesting, subtree cloning, and UUID isolation.</p><div class="sec-body"><ol>
+<li>Create Section -&gt; Subsection -&gt; Sub-subsection.</li>
+<li>Click <strong>Clone</strong> on the subsection.</li>
+<li>Confirm cloned subtree appears with all children, distinct <code>id</code> UUIDs in JSON, and no selection loop in Tkinter.</li>
+</ol></div></article><article id="tc-02-multiple-code-blocks-tables-links" class="sub-block spy-target" data-search="tc-02: multiple code blocks, tables &amp; links verify rendering fidelity and client-side interactivity in html. 1. add 2+ fenced code blocks (`c`, `python`) and a pipe table in one section.
+2. insert a cross-section link via **link…**.
+3. click **preview** and verify both snippets render, **copy** copies code, syntax tinting applies, and clicking the link scrolls to the target."><h3><span class="sub-num">5.2</span> TC-02: Multiple Code Blocks, Tables &amp; Links</h3><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sub-summary">Verify rendering fidelity and client-side interactivity in HTML.</p><div class="sec-body"><ol>
+<li>Add 2+ fenced code blocks (<code>c</code>, <code>python</code>) and a pipe table in one section.</li>
+<li>Insert a cross-section link via <strong>Link…</strong>.</li>
+<li>Click <strong>Preview</strong> and verify both snippets render, <strong>Copy</strong> copies code, syntax tinting applies, and clicking the link scrolls to the target.</li>
+</ol></div></article><article id="tc-03-ctrl-v-image-paste-orphan-prune-reference-cleanup" class="sub-block spy-target" data-search="tc-03: ctrl+v image paste, orphan prune &amp; reference cleanup verify base64 embedding and safe removal of used images. 1. copy a screenshot to clipboard and press `ctrl+v` in the editor.
+2. open **images…** and confirm the id is marked `used`.
+3. delete the image from **images…** and confirm its `![...](img:...)` token is removed from the editor text and no `[missing image]` appears on export."><h3><span class="sub-num">5.3</span> TC-03: Ctrl+V Image Paste, Orphan Prune &amp; Reference Cleanup</h3><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sub-summary">Verify base64 embedding and safe removal of used images.</p><div class="sec-body"><ol>
+<li>Copy a screenshot to clipboard and press <code>Ctrl+V</code> in the editor.</li>
+<li>Open <strong>Images…</strong> and confirm the ID is marked <code>Used</code>.</li>
+<li>Delete the image from <strong>Images…</strong> and confirm its <code>! SLOT0 </code> token is removed from the editor text and no <code>[Missing image]</code> appears on export.</li>
+</ol></div></article><article id="tc-04-auto-open-recent-restore-bak-legacy-json" class="sub-block spy-target" data-search="tc-04: auto-open recent, restore .bak &amp; legacy json verify startup persistence, backup recovery, and schema migration. 1. save json, close app, reopen -&gt; confirm the last json auto-loads and appears in **recent ▾**.
+2. load a phase 1/2 json file -&gt; confirm `normalize_doc()` adapts it without crashing.
+3. make unsaved edits, wait for `.bak` (or trigger recovery), and verify **restore .bak** restores the snapshot."><h3><span class="sub-num">5.4</span> TC-04: Auto-Open Recent, Restore .bak &amp; Legacy JSON</h3><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sub-summary">Verify startup persistence, backup recovery, and schema migration.</p><div class="sec-body"><ol>
+<li>Save JSON, close app, reopen -&gt; confirm the last JSON auto-loads and appears in <strong>Recent ▾</strong>.</li>
+<li>Load a Phase 1/2 JSON file -&gt; confirm <code>normalize_doc()</code> adapts it without crashing.</li>
+<li>Make unsaved edits, wait for <code>.bak</code> (or trigger recovery), and verify <strong>Restore .bak</strong> restores the snapshot.</li>
+</ol></div></article><article id="tc-05-theme-switching-collapse-expand-print-pdf" class="sub-block spy-target" data-search="tc-05: theme switching, collapse/expand &amp; print/pdf verify all 5 themes, toc toggles, scrollspy, and print output. 1. export/preview each theme (`dark base`, `ai modern`, `corporate simple`, `aurora glass`, `blueprint grid`).
+2. confirm sidebar buttons (`expand all`, `collapse all`, `print / pdf`) are legible without hover in every theme.
+3. scroll the page to verify active toc highlight and test `window.print()` hides the sidebar."><h3><span class="sub-num">5.5</span> TC-05: Theme Switching, Collapse/Expand &amp; Print/PDF</h3><div class="node-mod">Updated 2026-12-19 10:26</div><p class="sub-summary">Verify all 5 themes, TOC toggles, scrollspy, and print output.</p><div class="sec-body"><ol>
+<li>Export/preview each theme (<code>Dark base</code>, <code>Ai Modern</code>, <code>Corporate simple</code>, <code>Aurora Glass</code>, <code>Blueprint Grid</code>).</li>
+<li>Confirm sidebar buttons (<code>Expand All</code>, <code>Collapse All</code>, <code>Print / PDF</code>) are legible without hover in every theme.</li>
+<li>Scroll the page to verify active TOC highlight and test <code>window.print()</code> hides the sidebar.</li>
+</ol></div></article></section>
+  </main>
+  <div id="lightbox" onclick="closeLightbox()">
+    <img id="lightbox-img" src="" alt="" />
+    <div id="lightbox-caption"></div>
+  </div>
+  <script>
+    const input = document.getElementById("search");
+    const groups = Array.from(document.querySelectorAll(".nav-group"));
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      groups.forEach(grp => {
+        const targetId = grp.dataset.group;
+        const targetEl = document.getElementById(targetId);
+        const match = !q || (targetEl && (targetEl.dataset.search || "").includes(q));
+        grp.classList.toggle("hidden", !match);
+        if (targetEl) targetEl.classList.toggle("hidden", !match);
+      });
+    });
+
+    function toggleGroup(btn) {
+      const grp = btn.closest(".nav-group");
+      if (grp) grp.classList.toggle("collapsed");
+    }
+    function setAllGroupsCollapsed(collapsed) {
+      document.querySelectorAll(".nav-group").forEach(grp => {
+        if (grp.querySelector(".nav-children")) grp.classList.toggle("collapsed", collapsed);
+      });
+    }
+
+    function copyCode(btn) {
+      const block = btn.closest(".code-block");
+      const code = block ? block.querySelector("code").innerText : "";
+      navigator.clipboard?.writeText(code).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = "Copied";
+        setTimeout(() => btn.textContent = orig, 1200);
+      });
+    }
+
+    (function highlightCodeBlocks() {
+      const kwByLang = {
+        python: /\b(def|class|return|if|elif|else|for|while|import|from|as|try|except|finally|with|async|await|True|False|None|pass|break|continue|in|not|and|or)\b/g,
+        c: /\b(int|void|char|float|double|long|short|unsigned|const|static|struct|enum|typedef|return|if|else|for|while|switch|case|break|continue|sizeof|NULL|true|false)\b/g,
+        cpp: /\b(int|void|char|bool|auto|const|static|class|struct|template|typename|namespace|return|if|else|for|while|try|catch|new|delete|nullptr|true|false)\b/g,
+        bash: /\b(if|then|else|fi|for|do|done|while|case|esac|function|export|local|return|echo|exit)\b/g,
+        json: /\b(true|false|null)\b/g,
+      };
+      document.querySelectorAll("pre code[data-lang]").forEach(el => {
+        const lang = (el.dataset.lang || "").toLowerCase();
+        const kwRe = kwByLang[lang];
+        if (!kwRe) return;
+        const raw = el.textContent;
+        const commentRe = (lang === "python" || lang === "bash") ? /#.*/g : /\/\/.*|\/\*[\s\S]*?\*\//g;
+        const tokens = [];
+        const stash = (cls, txt) => {
+          const id = tokens.length;
+          tokens.push(`<span class="${cls}">${txt.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</span>`);
+          return `\x00T${id}\x00`;
+        };
+        let work = raw.replace(commentRe, m => stash("tok-com", m));
+        work = work.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, m => stash("tok-str", m));
+        work = work.replace(/\b\d+(?:\.\d+)?\b/g, m => stash("tok-num", m));
+        work = work.replace(kwRe, m => stash("tok-kw", m));
+        work = work.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        work = work.replace(/\x00T(\d+)\x00/g, (_, idx) => tokens[Number(idx)] || "");
+        el.innerHTML = work;
+      });
+    })();
+
+    function openLightbox(src, alt) {
+      const lb = document.getElementById("lightbox");
+      document.getElementById("lightbox-img").src = src;
+      document.getElementById("lightbox-caption").textContent = alt || "";
+      lb.classList.add("open");
+    }
+    function closeLightbox() {
+      document.getElementById("lightbox").classList.remove("open");
+    }
+
+    const spyLinks = Array.from(document.querySelectorAll(".spy-link"));
+    const spyTargets = Array.from(document.querySelectorAll(".spy-target"));
+    const linkById = new Map(spyLinks.map(el => [el.dataset.target, el]));
+
+    function setActiveSpy(id) {
+      if (!id || !linkById.has(id)) return;
+      spyLinks.forEach(el => el.classList.remove("active"));
+      const active = linkById.get(id);
+      active.classList.add("active");
+      active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    if ("IntersectionObserver" in window) {
+      const visible = new Set();
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) visible.add(entry.target.id);
+          else visible.delete(entry.target.id);
+        });
+        if (visible.size > 0) {
+          const first = spyTargets.find(el => visible.has(el.id));
+          if (first) setActiveSpy(first.id);
+        }
+      }, { rootMargin: "-15% 0px -70% 0px", threshold: 0 });
+      spyTargets.forEach(el => observer.observe(el));
+    } else {
+      window.addEventListener("scroll", () => {
+        let current = spyTargets[0] ? spyTargets[0].id : null;
+        for (const el of spyTargets) {
+          if (el.getBoundingClientRect().top <= 120) current = el.id;
+        }
+        setActiveSpy(current);
+      }, { passive: true });
+    }
+  </script>
+</body>
+</html>
